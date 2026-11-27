@@ -18,7 +18,7 @@ dp = Dispatcher()
 async def run():
     register_handlers(dp)
 
-    scheduler = AsyncIOScheduler()
+    scheduler = AsyncIOScheduler(timezone="Europe/Moscow")
     scheduler.add_job(daily_helpers_send, "cron", hour=0, minute=0, args=[bot])
     scheduler.start()
 
