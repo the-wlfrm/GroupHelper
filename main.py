@@ -4,6 +4,10 @@ from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+
+from app.handlers import daily_helpers_send, register_handlers
+
 import logging
 import asyncio
 load_dotenv()
@@ -12,6 +16,12 @@ bot = Bot(token=os.getenv("BOT_TOKEN"), default=DefaultBotProperties(parse_mode=
 dp = Dispatcher()
 
 async def run():
+    register_handlers(dp)
+
+    scheduler = AsyncIOScheduler()
+    scheduler.add_job(daily_helpers_send, "cron", hour=0, minute=0, args=[bot])
+    scheduler.start()
+
     await dp.start_polling(bot)
 
 if __name__ == "__main__":

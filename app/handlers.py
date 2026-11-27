@@ -4,8 +4,9 @@ import json
 from collections import Counter
 from datetime import date, datetime
 
-from aiogram import Bot
+from aiogram import Bot, Dispatcher
 from aiogram.types import Message
+from aiogram.filters import Command
 
 HELP_TEXT = """
     "<b>Команды бота:</b>\n\n"
@@ -76,4 +77,20 @@ async def cmd_help(msg: Message):
     await msg.answer(HELP_TEXT)
 
 async def cmd_stats(msg: Message):
-    ...
+    state = load_state()
+    counts = Counter(h["history"] for h in state["history"])
+    if not counts:
+        await msg.answer("Еще никто не дежурил!")
+        return
+
+    lines = ["<b>Статистика дежурств:</b>\n"]
+    for name, count in counts.most_common():
+        lines.append(f"- {name} (<b>{count}</b>)")
+    await msg.answer("\n".join(lines))
+
+
+# Register
+
+def register_handlers(dp: Dispatcher):
+    dp.message.register(cmd_help, Command("help"))
+    dp.message.register(cmd_stats, Command("stats"))
