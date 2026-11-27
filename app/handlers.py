@@ -86,6 +86,30 @@ async def _send_and_pin(bot: Bot, state: dict, text: str):
 
     state["pinned_message_id"] = msg.message_id
 
+async def _refresh_pinned(bot: Bot, state: dict):
+    msg_id = state["pinned_message_id"]
+    if not msg_id:
+        return
+
+    helpers = state["order"][:HELPERS_TO_DAY]
+    if not helpers:
+        return
+
+    lines = ["📋 <b>Сегодня дежурят:</b>"]
+    for p in helpers:
+        lines.append(f"• {person_link(p)}")
+    text = "\n".join(lines)
+
+    try:
+        await bot.edit_message_text(
+            chat_id=CHAT_ID,
+            message_id=msg_id,
+            text=text,
+        )
+        log.info(f"Закреп - {msg_id} (обновлён)")
+        return
+    except Exception as e:
+        log.error(e)
 
 
 # Bussines logical
@@ -93,15 +117,15 @@ async def _send_and_pin(bot: Bot, state: dict, text: str):
 def _find_by_spec(order: list[dict], spec: str) -> int | None:
     spec = spec.strip()
 
-    if spec.startswith("@") and spec[1:].isdigit():
+    if spec.startswith("#") and spec[1:].isdigit():
         idx = int(spec[1:]) - 1
         return idx if 0 <= idx < len(order) else None
 
-    target = spec.lstrip("@").lower()
+    target = spec.lstrip("@#").lower()
     for i, p in enumerate(order):
         if p.get("username") and p["username"].lower() == target:
             return i
-        if p.get("user_id") and p["user_id"].lower() == target:
+        if p.get("user_id") and str(p["user_id"]) == target:
             return i
         if target in p["full_name"].lower():
             return i
@@ -207,15 +231,13 @@ async def cmd_replace(msg: Message, command: CommandObject):
             state["history"].append({"date": today, "person": p["full_name"]})
 
     save_state(state)
+    await _refresh_pinned(msg.bot, state)
 
-    a = order[idx_a]["full_name"]
-    b = order[idx_b]["full_name"]
-    await msg.reply(
-        "<b>Готово!</b>\n"
-        f"<b>Дежурят:</b>\n"
-        f"- {a}\n"
-        f"- {b}\n"
-    )
+    helpers_today = order[:HELPERS_TO_DAY]
+    lines = ["<b>Готово!</b>", "<b>Сегодня дежурят:</b>"]
+    for p in helpers_today:
+        lines.append(f"- {p['full_name']}")
+    await msg.reply("\n".join(lines))
 
 async def cmd_pause(msg: Message):
     state = load_state()
