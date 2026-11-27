@@ -8,10 +8,9 @@ from aiogram import Bot, Dispatcher
 from aiogram.types import Message
 from aiogram.filters import Command
 
-HELP_TEXT = """
-    "<b>Команды бота:</b>\n\n"
-    "/stats — посмотреть статистику дежурств\n"
-    "/help — это сообщение"
+HELP_TEXT = """<b>Команды бота:</b>\n
+/stats — посмотреть статистику дежурств
+/help — это сообщение
 """
     # "/pause — приостановить назначения\n"
     # "/resume — возобновить назначения\n"
@@ -20,12 +19,12 @@ HELP_TEXT = """
 
 # JSON loaders
 def load_helpers_list() -> list[dict]:
-    with open("helpers.json", "r", encoding="utf-8") as f:
+    with open("app/helpers.json", "r", encoding="utf-8") as f:
         return json.load(f)
 
 def load_state() -> dict:
     try:
-        with open("state.json", "r", encoding="utf-8") as f:
+        with open("app/state.json", "r", encoding="utf-8") as f:
             return json.load(f)
     except FileNotFoundError:
         return {
@@ -36,7 +35,7 @@ def load_state() -> dict:
         }
 
 def save_state(state: dict) -> None:
-    with open("state.json", "w", encoding="utf-8") as f:
+    with open("app/state.json", "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=2)
 
 # Formatted
