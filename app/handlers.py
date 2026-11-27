@@ -1,12 +1,18 @@
 import os
 import json
+import logging
 
 from collections import Counter
 from datetime import date, datetime
 
 from aiogram import Bot, Dispatcher
 from aiogram.types import Message
-from aiogram.filters import Command
+from aiogram.filters import Command, CommandObject
+
+log = logging.getLogger(__name__)
+
+CHAT_ID = int(os.environ["CHAT_ID"])
+HELPERS_TO_DAY = 2
 
 HELP_TEXT = """<b>Команды бота:</b>\n
 /stats — посмотреть статистику дежурств
@@ -50,7 +56,58 @@ def person_link(person: dict) -> str:
 def format_text(person: dict, header: str) -> str:
     return f"{header}\n- {person_link(person)}"
 
+# Helps func
+
+async def _unpin_previous(bot: Bot, state: dict):
+    prev_id = state.get("pinned_message_id")
+    if not prev_id:
+        return
+    try:
+        bot.unpin_chat_message(chat_id=CHAT_ID, message_id=prev_id)
+    except Exception as e:
+        log.error(e)
+
+    state["pinned_message_id"] = None
+
+async def _send_and_pin(bot: Bot, state: dict, text: str):
+    msg = await bot.send_message(
+        CHAT_ID,
+        text,
+        disable_notification=True,
+    )
+    try:
+        await bot.pin_chat_message(
+            chat_id=CHAT_ID,
+            message_id=msg.message_id,
+            disable_notification=True,
+        )
+    except Exception as e:
+        log.error(e)
+
+    state["pinned_message_id"] = msg.message_id
+
+
+
 # Bussines logical
+
+def _find_by_spec(order: list[dict], spec: str) -> int | None:
+    spec = spec.strip()
+
+    if spec.startswith("@") and spec[1:].isdigit():
+        idx = int(spec[1:]) - 1
+        return idx if 0 <= idx < len(order) else None
+
+    target = spec.lstrip("@").lower()
+    for i, p in enumerate(order):
+        if p.get("username") and p["username"].lower() == target:
+            return i
+        if p.get("user_id") and p["user_id"].lower() == target:
+            return i
+        if target in p["full_name"].lower():
+            return i
+    return None
+
+
 async def daily_helpers_send(bot: Bot):
     today = date.today().isoformat()
     state = load_state()
@@ -61,16 +118,32 @@ async def daily_helpers_send(bot: Bot):
         return
 
     if state.get("last_schedule_date") is not None:
-        state["order"].append(state["order"].pop(0))
+        state["order"] = (
+            state["order"][HELPERS_TO_DAY:] + state["order"][:HELPERS_TO_DAY]
+        )
 
-    person = state["order"][0]
-    await bot.send_message(
-        chat_id=os.environ["BOT_TOKEN"],
-        text=format_text(person, "<b>Сегодня дежурит:</b>"),
-    )
-    state["history"].append({"date": today, "person": person["full_name"]})
+    helpers = state["order"][:HELPERS_TO_DAY]
+    lines = ["<b>Сегодня дежурит:</b>"]
+
+    for h in helpers:
+        lines.append(f"- {person_link(h)}")
+
+    text = "\n".join(lines)
+
+    await _unpin_previous(bot, state)
+
+    try:
+        await _send_and_pin(bot, state, text)
+    except Exception as e:
+        log.error(e)
+        return
+
+    for h in helpers:
+        state["history"].append({"date": today, "person": h["full_name"]})
     state["last_schedule_date"] = today
     save_state(state)
+
+
 
 async def cmd_help(msg: Message):
     await msg.answer(HELP_TEXT)
@@ -86,6 +159,63 @@ async def cmd_stats(msg: Message):
     for name, count in counts.most_common():
         lines.append(f"- {name} (<b>{count}</b>)")
     await msg.answer("\n".join(lines))
+
+async def cmd_replace(msg: Message, command: CommandObject):
+    if not command.args:
+        await msg.answer(
+            "Использование:\n"
+            "/replace @old @new — поменять двух человек местами\n"
+            "/replace #N @user — поставить @user на позицию N\n"
+            "/replace #1 @user — заменить сегодняшнего первого\n"
+            "/replace #2 @user — заменить сегодняшнего второго"
+        )
+        return
+
+    state = load_state()
+    order = state["order"]
+    today = date.today().isoformat()
+
+    raw = command.args.strip()
+    if " / " in raw:
+        parts = [s.strip() for s in raw.split(" / ", 1)]
+    else:
+        parts = raw.split()
+
+    if len(parts) != 2:
+        await msg.reply("Нужно ровно два аргумента!")
+        return
+
+    idx_a = _find_by_spec(order, parts[0])
+    idx_b = _find_by_spec(order, parts[1])
+
+    if idx_a is None:
+        await msg.reply(f"Не нашел '{parts[0]}'")
+        return
+    if idx_b is None:
+        await msg.reply(f"Не нашел '{parts[1]}'")
+        return
+
+    if idx_a == idx_b:
+        await msg.reply("Это один и тот-же человек!")
+        return
+
+    order[idx_a], order[idx_b] = order[idx_b], order[idx_a]
+
+    if idx_a < HELPERS_TO_DAY or idx_b < HELPERS_TO_DAY:
+        state["history"] = [h for h in state["history"] if h["date"] != today]
+        for p in order[:HELPERS_TO_DAY]:
+            state["history"].append({"date": today, "person": p["full_name"]})
+
+    save_state(state)
+
+    a = order[idx_a]["full_name"]
+    b = order[idx_b]["full_name"]
+    await msg.reply(
+        "<b>Готово!</b>\n"
+        f"<b>Дежурят:</b>\n"
+        f"- {a}\n"
+        f"- {b}\n"
+    )
 
 async def cmd_pause(msg: Message):
     state = load_state()
@@ -113,5 +243,6 @@ async def cmd_resume(msg: Message):
 def register_handlers(dp: Dispatcher):
     dp.message.register(cmd_help, Command("help"))
     dp.message.register(cmd_stats, Command("stats"))
+    dp.message.register(cmd_replace, Command("replace"))
     dp.message.register(cmd_pause, Command("pause"))
     dp.message.register(cmd_resume, Command("resume"))

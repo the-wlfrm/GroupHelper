@@ -2,5 +2,6 @@
   "paused": false,
   "order": [],
   "history": [],
-  "last_schedule_date": ""
+  "last_schedule_date": "",
+  "pinned_message_id": 0
 }
