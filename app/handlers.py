@@ -11,9 +11,9 @@ from aiogram.filters import Command
 HELP_TEXT = """<b>Команды бота:</b>\n
 /stats — посмотреть статистику дежурств
 /help — это сообщение
+/pause — приостановить назначения
+/resume — возобновить назначения
 """
-    # "/pause — приостановить назначения\n"
-    # "/resume — возобновить назначения\n"
     # "/skip — пропустить ближайший день\n"
     # "/replace Имя — заменить сегодняшнего дежурного\n"
 
@@ -87,9 +87,31 @@ async def cmd_stats(msg: Message):
         lines.append(f"- {name} (<b>{count}</b>)")
     await msg.answer("\n".join(lines))
 
+async def cmd_pause(msg: Message):
+    state = load_state()
+
+    if state["paused"]:
+        await msg.reply("Я уже на паузе. Не тыкай")
+        return
+    state["paused"] = True
+    save_state(state)
+    await msg.reply("На паузе.")
+
+async def cmd_resume(msg: Message):
+    state = load_state()
+    if not state["paused"]:
+        await msg.reply("Я уже работаю!")
+        return
+
+    state["paused"] = False
+    save_state(state)
+    await msg.reply("Я уже запущен.\nУбери газяву с кнопки")
+
 
 # Register
 
 def register_handlers(dp: Dispatcher):
     dp.message.register(cmd_help, Command("help"))
     dp.message.register(cmd_stats, Command("stats"))
+    dp.message.register(cmd_pause, Command("pause"))
+    dp.message.register(cmd_resume, Command("resume"))
