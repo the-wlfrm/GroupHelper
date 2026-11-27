@@ -152,7 +152,7 @@ async def daily_helpers_send(bot: Bot):
         )
 
     helpers = state["order"][:HELPERS_TO_DAY]
-    lines = ["<b>Сегодня дежурит:</b>"]
+    lines = ["<b>Сегодня дежурят:</b>"]
 
     for h in helpers:
         lines.append(f"- {person_link(h)}")
