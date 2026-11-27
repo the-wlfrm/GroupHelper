@@ -3,25 +3,28 @@ import json
 import logging
 
 from collections import Counter
-from datetime import date, datetime
+from datetime import date
+
+from aiogram.enums import parse_mode
+from dotenv import load_dotenv
 
 from aiogram import Bot, Dispatcher
-from aiogram.types import Message
+from aiogram.types import Message, LinkPreviewOptions
 from aiogram.filters import Command, CommandObject
-
+load_dotenv()
 log = logging.getLogger(__name__)
 
 CHAT_ID = int(os.environ["CHAT_ID"])
 HELPERS_TO_DAY = 2
 
 HELP_TEXT = """<b>Команды бота:</b>\n
-/stats — посмотреть статистику дежурств
+/replace Имя — заменить дежурного
+/stats — статистика дежурств
 /help — это сообщение
 /pause — приостановить назначения
 /resume — возобновить назначения
 """
     # "/skip — пропустить ближайший день\n"
-    # "/replace Имя — заменить сегодняшнего дежурного\n"
 
 # JSON loaders
 def load_helpers_list() -> list[dict]:
@@ -63,7 +66,7 @@ async def _unpin_previous(bot: Bot, state: dict):
     if not prev_id:
         return
     try:
-        bot.unpin_chat_message(chat_id=CHAT_ID, message_id=prev_id)
+        await bot.unpin_chat_message(chat_id=CHAT_ID, message_id=prev_id)
     except Exception as e:
         log.error(e)
 
@@ -71,9 +74,10 @@ async def _unpin_previous(bot: Bot, state: dict):
 
 async def _send_and_pin(bot: Bot, state: dict, text: str):
     msg = await bot.send_message(
-        CHAT_ID,
-        text,
+        chat_id=CHAT_ID,
+        text=text,
         disable_notification=True,
+        link_preview_options=LinkPreviewOptions(is_disabled=True)
     )
     try:
         await bot.pin_chat_message(
@@ -95,7 +99,7 @@ async def _refresh_pinned(bot: Bot, state: dict):
     if not helpers:
         return
 
-    lines = ["📋 <b>Сегодня дежурят:</b>"]
+    lines = ["<b>Сегодня дежурят:</b>"]
     for p in helpers:
         lines.append(f"• {person_link(p)}")
     text = "\n".join(lines)
@@ -105,6 +109,7 @@ async def _refresh_pinned(bot: Bot, state: dict):
             chat_id=CHAT_ID,
             message_id=msg_id,
             text=text,
+            link_preview_options=LinkPreviewOptions(is_disabled=True)
         )
         log.info(f"Закреп - {msg_id} (обновлён)")
         return
@@ -174,7 +179,7 @@ async def cmd_help(msg: Message):
 
 async def cmd_stats(msg: Message):
     state = load_state()
-    counts = Counter(h["history"] for h in state["history"])
+    counts = Counter(h["person"] for h in state["history"])
     if not counts:
         await msg.answer("Еще никто не дежурил!")
         return
@@ -188,9 +193,8 @@ async def cmd_replace(msg: Message, command: CommandObject):
     if not command.args:
         await msg.answer(
             "Использование:\n"
-            "/replace @old @new — поменять двух человек местами\n"
-            "/replace #N @user — поставить @user на позицию N\n"
-            "/replace #1 @user — заменить сегодняшнего первого\n"
+            "/replace @old @new — поменять двух человек местами\n\n"
+            "/replace #1 @user — заменить сегодняшнего первого\n\n"
             "/replace #2 @user — заменить сегодняшнего второго"
         )
         return
@@ -260,6 +264,9 @@ async def cmd_resume(msg: Message):
     await msg.reply("Я уже запущен.\nУбери газяву с кнопки")
 
 
+# async def cmd_chatid(msg: Message):
+#     await msg.answer(f"chat_id: {msg.chat.id}")
+
 # Register
 
 def register_handlers(dp: Dispatcher):
@@ -268,3 +275,4 @@ def register_handlers(dp: Dispatcher):
     dp.message.register(cmd_replace, Command("replace"))
     dp.message.register(cmd_pause, Command("pause"))
     dp.message.register(cmd_resume, Command("resume"))
+    # dp.message.register(cmd_chatid, Command("chatid"))
