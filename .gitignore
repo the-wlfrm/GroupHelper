@@ -1,4 +1,5 @@
-*.json
+app/helpers.json
+app/state.json
 
 .env
 .venv/
