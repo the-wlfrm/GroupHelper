@@ -17,12 +17,12 @@ log = logging.getLogger(__name__)
 CHAT_ID = int(os.environ["CHAT_ID"])
 HELPERS_TO_DAY = 2
 
-HELP_TEXT = """<b>Команды бота:</b>\n
-/replace Имя — заменить дежурного
-/stats — статистика дежурств
-/help — это сообщение
-/pause — приостановить назначения
-/resume — возобновить назначения
+HELP_TEXT = """🤖<b>Команды бота:</b>\n
+/replace - команды для замены
+/stats - статистика дежурств
+/help - это сообщение
+/pause - приостановить назначения
+/resume - возобновить назначения
 """
     # "/skip — пропустить ближайший день\n"
 
@@ -99,7 +99,7 @@ async def _refresh_pinned(bot: Bot, state: dict):
     if not helpers:
         return
 
-    lines = ["<b>Сегодня дежурят:</b>"]
+    lines = ["📋<b>Сегодня дежурят:</b>"]
     for p in helpers:
         lines.append(f"• {person_link(p)}")
     text = "\n".join(lines)
@@ -181,10 +181,10 @@ async def cmd_stats(msg: Message):
     state = load_state()
     counts = Counter(h["person"] for h in state["history"])
     if not counts:
-        await msg.answer("Еще никто не дежурил!")
+        await msg.answer("⛔️<b>Еще никто не дежурил!</b>")
         return
 
-    lines = ["<b>Статистика дежурств:</b>\n"]
+    lines = ["📊<b>Статистика дежурств:</b>\n"]
     for name, count in counts.most_common():
         lines.append(f"- {name} (<b>{count}</b>)")
     await msg.answer("\n".join(lines))
@@ -192,7 +192,7 @@ async def cmd_stats(msg: Message):
 async def cmd_replace(msg: Message, command: CommandObject):
     if not command.args:
         await msg.answer(
-            "Использование:\n"
+            "⚙️<b>Использование</b>:\n\n"
             "/replace @old @new — поменять двух человек местами\n\n"
             "/replace #1 @user — заменить сегодняшнего первого\n\n"
             "/replace #2 @user — заменить сегодняшнего второго"
@@ -217,14 +217,14 @@ async def cmd_replace(msg: Message, command: CommandObject):
     idx_b = _find_by_spec(order, parts[1])
 
     if idx_a is None:
-        await msg.reply(f"Не нашел '{parts[0]}'")
+        await msg.reply(f"👤Не нашел '{parts[0]}'")
         return
     if idx_b is None:
-        await msg.reply(f"Не нашел '{parts[1]}'")
+        await msg.reply(f"👤Не нашел '{parts[1]}'")
         return
 
     if idx_a == idx_b:
-        await msg.reply("Это один и тот-же человек!")
+        await msg.reply("👤Это один и тот-же человек!")
         return
 
     order[idx_a], order[idx_b] = order[idx_b], order[idx_a]
@@ -238,7 +238,7 @@ async def cmd_replace(msg: Message, command: CommandObject):
     await _refresh_pinned(msg.bot, state)
 
     helpers_today = order[:HELPERS_TO_DAY]
-    lines = ["<b>Готово!</b>", "<b>Сегодня дежурят:</b>"]
+    lines = ["✅<b>Готово</b>✅", "📋<b>Сегодня дежурят:</b>"]
     for p in helpers_today:
         lines.append(f"- {p['full_name']}")
     await msg.reply("\n".join(lines))
@@ -247,21 +247,29 @@ async def cmd_pause(msg: Message):
     state = load_state()
 
     if state["paused"]:
-        await msg.reply("Я уже на паузе. Не тыкай")
+        await msg.reply("⏱️<b>Я уже на паузе. Не тыкай</b>")
         return
     state["paused"] = True
     save_state(state)
-    await msg.reply("На паузе.")
+    if state["paused"]:
+        log.info("(state.json) - paused = True")
+        await msg.reply("⏱️<b>На паузе.</b>")
+    else:
+        await msg.reply("⏱️<b>Не удалось поставить на паузу...</b>")
 
 async def cmd_resume(msg: Message):
     state = load_state()
     if not state["paused"]:
-        await msg.reply("Я уже работаю!")
+        await msg.reply("⏱️<b>Я уже работаю!</b>")
         return
 
     state["paused"] = False
     save_state(state)
-    await msg.reply("Я уже запущен.\nУбери газяву с кнопки")
+    if not state["paused"]:
+        log.info("(state.json) - paused = False")
+        await msg.reply("⏱️<b>Я запущен.\n‼️Убери газяву с кнопки</b>")
+    else:
+        await msg.reply("⏱️<b>Мне не удалось запуститься...</b>")
 
 
 # async def cmd_chatid(msg: Message):
