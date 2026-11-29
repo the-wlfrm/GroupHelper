@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 CHAT_ID = int(os.environ["CHAT_ID"])
 HELPERS_TO_DAY = 2
 
-HELP_TEXT = """🤖<b>Команды бота:</b>\n
+HELP_TEXT = """🤖 <b>Команды бота:</b>\n
 /replace - команды для замены
 /stats - статистика дежурств
 /help - это сообщение
