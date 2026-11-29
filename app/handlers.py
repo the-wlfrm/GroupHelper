@@ -210,21 +210,21 @@ async def cmd_replace(msg: Message, command: CommandObject):
         parts = raw.split()
 
     if len(parts) != 2:
-        await msg.reply("Нужно ровно два аргумента!")
+        await msg.reply("‼️ <b>Нужно ровно два аргумента!</b>")
         return
 
     idx_a = _find_by_spec(order, parts[0])
     idx_b = _find_by_spec(order, parts[1])
 
     if idx_a is None:
-        await msg.reply(f"👤 Не нашел '{parts[0]}'")
+        await msg.reply(f"👤 <b>Не нашел '{parts[0]}</b>'")
         return
     if idx_b is None:
-        await msg.reply(f"👤 Не нашел '{parts[1]}'")
+        await msg.reply(f"👤 <b>Не нашел '{parts[1]}</b>'")
         return
 
     if idx_a == idx_b:
-        await msg.reply("👤 Это один и тот-же человек!")
+        await msg.reply("👤 <b>Это один и тот-же человек!</b>")
         return
 
     order[idx_a], order[idx_b] = order[idx_b], order[idx_a]
