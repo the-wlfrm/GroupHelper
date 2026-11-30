@@ -91,7 +91,7 @@ async def _send_and_pin(bot: Bot, state: dict, text: str):
     state["pinned_message_id"] = msg.message_id
 
 async def _refresh_pinned(bot: Bot, state: dict):
-    msg_id = state["pinned_message_id"]
+    msg_id = state.get("pinned_message_id")
     if not msg_id:
         return
 
@@ -99,9 +99,9 @@ async def _refresh_pinned(bot: Bot, state: dict):
     if not helpers:
         return
 
-    lines = ["📋<b>Сегодня дежурят:</b>"]
+    lines = ["📋 <b>Сегодня дежурят:</b>"]
     for p in helpers:
-        lines.append(f"• {person_link(p)}")
+        lines.append(f"- {person_link(p)}")
     text = "\n".join(lines)
 
     try:
@@ -119,22 +119,22 @@ async def _refresh_pinned(bot: Bot, state: dict):
 
 # Bussines logical
 
-def _find_by_spec(order: list[dict], spec: str) -> int | None:
-    spec = spec.strip()
-
-    if spec.startswith("#") and spec[1:].isdigit():
-        idx = int(spec[1:]) - 1
-        return idx if 0 <= idx < len(order) else None
-
-    target = spec.lstrip("@#").lower()
-    for i, p in enumerate(order):
-        if p.get("username") and p["username"].lower() == target:
-            return i
-        if p.get("user_id") and str(p["user_id"]) == target:
-            return i
-        if target in p["full_name"].lower():
-            return i
-    return None
+# def _find_by_spec(order: list[dict], spec: str) -> int | None:
+#     spec = spec.strip()
+#
+#     if spec.startswith("#") and spec[1:].isdigit():
+#         idx = int(spec[1:]) - 1
+#         return idx if 0 <= idx < len(order) else None
+#
+#     target = spec.lstrip("@#").lower()
+#     for i, p in enumerate(order):
+#         if p.get("username") and p["username"].lower() == target:
+#             return i
+#         if p.get("user_id") and str(p["user_id"]) == target:
+#             return i
+#         if target in p["full_name"].lower():
+#             return i
+#     return None
 
 
 async def daily_helpers_send(bot: Bot):
@@ -152,7 +152,7 @@ async def daily_helpers_send(bot: Bot):
         )
 
     helpers = state["order"][:HELPERS_TO_DAY]
-    lines = ["<b>Сегодня дежурят:</b>"]
+    lines = ["📋 <b>Сегодня дежурят:</b>"]
 
     for h in helpers:
         lines.append(f"- {person_link(h)}")
@@ -193,52 +193,49 @@ async def cmd_replace(msg: Message, command: CommandObject):
     if not command.args:
         await msg.answer(
             "⚙️ <b>Использование</b>:\n\n"
-            "/replace @old @new — поменять двух человек местами\n\n"
-            "/replace #1 @user — заменить сегодняшнего первого\n\n"
-            "/replace #2 @user — заменить сегодняшнего второго"
+            "/replace #1 - Заменить первого на следующего дежурного\n\n"
+            "/replace #2 - Заменить второго на следующего дежурного\n\n"
         )
         return
+
+    arg = command.args.strip().lstrip("#@")
+
+    if arg not in ("1" , "2"):
+        await msg.reply("⛔️ <b>Выбери номер дежурного: 1 или 2!</b>")
+        return
+
+    slot = int(arg) - 1
 
     state = load_state()
     order = state["order"]
     today = date.today().isoformat()
 
-    raw = command.args.strip()
-    if " / " in raw:
-        parts = [s.strip() for s in raw.split(" / ", 1)]
-    else:
-        parts = raw.split()
-
-    if len(parts) != 2:
-        await msg.reply("‼️ <b>Нужно ровно два аргумента!</b>")
+    if len(order) <= HELPERS_TO_DAY:
+        await msg.reply("⛔️ <b>В очереди нет других людей!</b>")
         return
 
-    idx_a = _find_by_spec(order, parts[0])
-    idx_b = _find_by_spec(order, parts[1])
+    if state["last_schedule_date"] != today or state["paused"]:
+        if state["last_schedule_date"] is not None:
+            state["order"] = state["order"][HELPERS_TO_DAY:] + state["order"][:HELPERS_TO_DAY]
 
-    if idx_a is None:
-        await msg.reply(f"👤 <b>Не нашел '{parts[0]}</b>'")
-        return
-    if idx_b is None:
-        await msg.reply(f"👤 <b>Не нашел '{parts[1]}</b>'")
-        return
+        state["last_schedule_date"] = today
 
-    if idx_a == idx_b:
-        await msg.reply("👤 <b>Это один и тот-же человек!</b>")
-        return
+    replaced_person = order.pop(slot)
+    next_person = order.pop(HELPERS_TO_DAY - 1)
+    order.insert(slot, next_person)
+    order.append(replaced_person)
 
-    order[idx_a], order[idx_b] = order[idx_b], order[idx_a]
-
-    if idx_a < HELPERS_TO_DAY or idx_b < HELPERS_TO_DAY:
-        state["history"] = [h for h in state["history"] if h["date"] != today]
-        for p in order[:HELPERS_TO_DAY]:
-            state["history"].append({"date": today, "person": p["full_name"]})
+    state["history"] = [
+        h for h in state["history"]
+        if not (state["date"] == today and h["person"] == replaced_person["full_name"])
+    ]
+    state["history"].append({"date": today, "person": next_person["full_name"]})
 
     save_state(state)
     await _refresh_pinned(msg.bot, state)
 
     helpers_today = order[:HELPERS_TO_DAY]
-    lines = ["✅ <b>Готово</b> ✅", "📋 <b>Сегодня дежурят:</b>"]
+    lines = ["✅ <b>Готово</b> ✅\n", "📋 <b>Сегодня дежурят:</b>"]
     for p in helpers_today:
         lines.append(f"- {p['full_name']}")
     await msg.reply("\n".join(lines))
