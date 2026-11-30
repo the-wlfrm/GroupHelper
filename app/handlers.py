@@ -5,7 +5,7 @@ import logging
 from collections import Counter
 from datetime import date
 
-from aiogram.enums import parse_mode
+# from aiogram.enums import parse_mode
 from dotenv import load_dotenv
 
 from aiogram import Bot, Dispatcher
@@ -18,13 +18,16 @@ CHAT_ID = int(os.environ["CHAT_ID"])
 HELPERS_TO_DAY = 2
 
 HELP_TEXT = """🤖 <b>Команды бота:</b>\n
-/replace - команды для замены
+🗂️ <b>Информация:</b>
 /stats - статистика дежурств
 /help - это сообщение
+
+▶️ <b>Контроль:</b>
+/replace - команды для замены
 /pause - приостановить назначения
 /resume - возобновить назначения
+/skip — пропустить нынешний день
 """
-    # "/skip — пропустить ближайший день\n"
 
 # JSON loaders
 def load_helpers_list() -> list[dict]:
@@ -145,6 +148,9 @@ async def daily_helpers_send(bot: Bot):
         return
     if state.get("last_schedule_date") == today:
         return
+
+    if state.get("skip_next_rotation"):
+        state["skip_next_rotation"] = False
 
     if state.get("last_schedule_date") is not None:
         state["order"] = (
@@ -268,6 +274,41 @@ async def cmd_resume(msg: Message):
     else:
         await msg.reply("⏱️ <b>Мне не удалось запуститься...</b>")
 
+async def cmd_skip(msg: Message):
+    state = load_state()
+    today = date.today().isoformat()
+
+    if state["paused"]:
+        await msg.reply("⏱️ <b>Бот на паузе. Не тыкай</b>")
+        return
+
+    if state.get("last_schedule_date") != today:
+        await msg.reply("⛔️ <b>Дежурные еще не назначены!</b>")
+        return
+
+    state["history"] = [h for h in state["history"] if h["date"] != today]
+    state["skip_next_rotation"] = True
+
+    save_state(state)
+    msg_id = state.get("pinned_message_id")
+    if msg_id:
+        helpers = state["order"][:HELPERS_TO_DAY]
+        lines = ["▶️ <b>Дежурство на сегодня отменено!</b>\n", "<b>Эти же дежурные остаются на завтра:</b>"]
+        for h in helpers:
+            lines.append(f"- {person_link(h)}")
+        text = "\n".join(lines)
+        try:
+            await msg.bot.edit_message_text(
+                chat_id=CHAT_ID,
+                message_id=msg_id,
+                text=text,
+                link_preview_options=LinkPreviewOptions(is_disabled=True)
+            )
+        except Exception as e:
+            log.error(f"Не удалось обновить закреп: {e}")
+
+    await msg.reply("✅ <b>Сегодняшнее дежурство пропущено!\n\nОчередь не сдвинется, эти же люди будут дежурить завтра</b>")
+
 
 # async def cmd_chatid(msg: Message):
 #     await msg.answer(f"chat_id: {msg.chat.id}")
@@ -280,4 +321,5 @@ def register_handlers(dp: Dispatcher):
     dp.message.register(cmd_replace, Command("replace"))
     dp.message.register(cmd_pause, Command("pause"))
     dp.message.register(cmd_resume, Command("resume"))
+    dp.message.register(cmd_skip, Command("skip"))
     # dp.message.register(cmd_chatid, Command("chatid"))
