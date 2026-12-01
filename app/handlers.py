@@ -3,7 +3,8 @@ import json
 import logging
 
 from collections import Counter
-from datetime import date
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 # from aiogram.enums import parse_mode
 from dotenv import load_dotenv
@@ -16,6 +17,7 @@ log = logging.getLogger(__name__)
 
 CHAT_ID = int(os.environ["CHAT_ID"])
 HELPERS_TO_DAY = 2
+TIMEZONE = ZoneInfo("Europe/Moscow")
 
 HELP_TEXT = """🤖 <b>Команды бота:</b>\n
 🗂️ <b>Информация:</b>
@@ -141,7 +143,7 @@ async def _refresh_pinned(bot: Bot, state: dict):
 
 
 async def daily_helpers_send(bot: Bot):
-    today = date.today().isoformat()
+    today = datetime.now(TIMEZONE).date().isoformat()
     state = load_state()
 
     if state["paused"]:
@@ -214,13 +216,13 @@ async def cmd_replace(msg: Message, command: CommandObject):
 
     state = load_state()
     order = state["order"]
-    today = date.today().isoformat()
+    today = datetime.now(TIMEZONE).date().isoformat()
 
     if len(order) <= HELPERS_TO_DAY:
         await msg.reply("⛔️ <b>В очереди нет других людей!</b>")
         return
 
-    if state["last_schedule_date"] != today or state["paused"]:
+    if state["last_schedule_date"] != today or not state["paused"]:
         if state["last_schedule_date"] is not None:
             state["order"] = state["order"][HELPERS_TO_DAY:] + state["order"][:HELPERS_TO_DAY]
 
@@ -233,7 +235,7 @@ async def cmd_replace(msg: Message, command: CommandObject):
 
     state["history"] = [
         h for h in state["history"]
-        if not (state["date"] == today and h["person"] == replaced_person["full_name"])
+        if not (h["date"] == today and h["person"] == replaced_person["full_name"])
     ]
     state["history"].append({"date": today, "person": next_person["full_name"]})
 
@@ -276,7 +278,7 @@ async def cmd_resume(msg: Message):
 
 async def cmd_skip(msg: Message):
     state = load_state()
-    today = date.today().isoformat()
+    today = datetime.now(TIMEZONE).date().isoformat()
 
     if state["paused"]:
         await msg.reply("⏱️ <b>Бот на паузе. Не тыкай</b>")
