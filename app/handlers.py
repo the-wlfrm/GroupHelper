@@ -474,5 +474,5 @@ def register_handlers(dp: Dispatcher):
     dp.message.register(cmd_resume, Command("resume"))
     dp.message.register(cmd_skip, Command("skip"))
     dp.message.register(cmd_absence, Command("absent"))
-    dp.message.register(cmd_absences_stats, Command("absences"))
+    dp.message.register(cmd_absences_stats, Command("omissions"))
     # dp.message.register(cmd_chatid, Command("chatid"))
