@@ -378,10 +378,10 @@ async def cmd_absence(msg: Message, command: CommandObject):
 
     if not command.args:
         await msg.reply(
-            "⚙️ <b>Использование:</b>\n"
+            "⚙️ <b>Использование:</b>\n\n"
             "/absent неуваж Иванов, Петров, Сидоров\n"
             "/absent уваж Иванов Иван, Сидоров\n\n"
-            "<i>Имена разделяйте запятыми. Тип — первым словом.</i>"
+            "<i>Имена разделяйте запятыми. \nТип - первым словом.</i>"
         )
         return
 
