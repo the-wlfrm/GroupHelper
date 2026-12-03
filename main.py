@@ -32,7 +32,7 @@ async def run():
     register_handlers(dp)
 
     scheduler = AsyncIOScheduler(timezone="Europe/Moscow")
-    scheduler.add_job(daily_helpers_send, "cron", hour=5, minute=32, args=[bot])
+    scheduler.add_job(daily_helpers_send, "cron", hour=5, minute=42, args=[bot])
     scheduler.start()
 
     dp.startup.register(set_commands)
