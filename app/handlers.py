@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher
 from aiogram.types import Message, LinkPreviewOptions
 from aiogram.filters import Command, CommandObject
+
 load_dotenv()
 log = logging.getLogger(__name__)
 
@@ -122,7 +123,7 @@ async def _refresh_pinned(bot: Bot, state: dict):
         log.error(e)
 
 
-# Bussines logical
+# Business logical
 
 # def _find_by_spec(order: list[dict], spec: str) -> int | None:
 #     spec = spec.strip()
@@ -153,8 +154,8 @@ async def daily_helpers_send(bot: Bot):
 
     if state.get("skip_next_rotation"):
         state["skip_next_rotation"] = False
-
-    if state.get("last_schedule_date") is not None:
+        log.info("skip rotation")
+    elif state.get("last_schedule_date") is not None:
         state["order"] = (
             state["order"][HELPERS_TO_DAY:] + state["order"][:HELPERS_TO_DAY]
         )
@@ -215,18 +216,20 @@ async def cmd_replace(msg: Message, command: CommandObject):
     slot = int(arg) - 1
 
     state = load_state()
-    order = state["order"]
     today = datetime.now(TIMEZONE).date().isoformat()
+
+    if state["paused"]:
+        await msg.reply("⏱️ <b>Бот на паузе, замена невозможна</b>")
+        return
+
+    await daily_helpers_send(msg.bot)
+
+    state = load_state()
+    order = state["order"]
 
     if len(order) <= HELPERS_TO_DAY:
         await msg.reply("⛔️ <b>В очереди нет других людей!</b>")
         return
-
-    if state["last_schedule_date"] != today or not state["paused"]:
-        if state["last_schedule_date"] is not None:
-            state["order"] = state["order"][HELPERS_TO_DAY:] + state["order"][:HELPERS_TO_DAY]
-
-        state["last_schedule_date"] = today
 
     replaced_person = order.pop(slot)
     next_person = order.pop(HELPERS_TO_DAY - 1)
