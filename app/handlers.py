@@ -17,15 +17,18 @@ load_dotenv()
 log = logging.getLogger(__name__)
 
 CHAT_ID = int(os.environ["CHAT_ID"])
+GENERAL_IDS = set(map(int, os.getenv("GENERAL_IDS").split(",")))
 HELPERS_TO_DAY = 2
 TIMEZONE = ZoneInfo("Europe/Moscow")
 
 HELP_TEXT = """🤖 <b>Команды бота:</b>\n
 🗂️ <b>Информация:</b>
 /stats - статистика дежурств
+/absences - статистика отсутствующих
 /help - это сообщение
 
 ▶️ <b>Контроль:</b>
+/absence - указать отсутствие
 /replace - команды для замены
 /pause - приостановить назначения
 /resume - возобновить назначения
@@ -53,6 +56,17 @@ def save_state(state: dict) -> None:
     with open("app/state.json", "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=2)
 
+def load_absenses_list() -> dict:
+    try:
+        with open("app/absenses.json", "r", encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+
+def save_absenses(absenses: dict) -> None:
+    with open("app/absenses.json", "w", encoding="utf-8") as f:
+        json.dump(absenses, f, ensure_ascii=False, indent=2)
+
 # Formatted
 def person_link(person: dict) -> str:
     name = person["full_name"]
@@ -66,6 +80,9 @@ def format_text(person: dict, header: str) -> str:
     return f"{header}\n- {person_link(person)}"
 
 # Helps func
+
+def is_general(user_id: int) -> bool:
+    return user_id in GENERAL_IDS
 
 async def _unpin_previous(bot: Bot, state: dict):
     prev_id = state.get("pinned_message_id")
@@ -105,7 +122,7 @@ async def _refresh_pinned(bot: Bot, state: dict):
     if not helpers:
         return
 
-    lines = ["📋 <b>Сегодня дежурят:</b>"]
+    lines = ["📋 <b>Сегодня дежурят:</b>\n"]
     for p in helpers:
         lines.append(f"- {person_link(p)}")
     text = "\n".join(lines)
@@ -122,6 +139,45 @@ async def _refresh_pinned(bot: Bot, state: dict):
     except Exception as e:
         log.error(e)
 
+# Levenshtein Algorithm
+def levenshtein_distance(s1: str, s2: str) -> int:
+    if len(s1) < len(s2):
+        return levenshtein_distance(s2, s1)
+    if len(s2) == 0:
+        return len(s1)
+
+    previous_row = range(len(s2) + 1)
+    for i, c1 in enumerate(s1):
+        current_row = [i + 1]
+        for j, c2 in enumerate(s2):
+            insertions = previous_row[j + 1] + 1
+            deletions = current_row[j] + 1
+            substitutions = previous_row[j] + (c1 != c2)
+            current_row.append(min(insertions, deletions, substitutions))
+        previous_row = current_row
+    return previous_row[-1]
+
+def find_student(query: str, students: list[dict]) -> str | None:
+    query = query.lower()
+    best_match = None
+    min_dist = float('inf')
+
+    for student in students:
+        full_name = student["full_name"]
+        surname = full_name.split()[0]
+
+        dist_full = levenshtein_distance(query, full_name)
+        dist_surname = levenshtein_distance(query, surname)
+
+        current_dist = min(dist_full, dist_surname)
+
+        if current_dist < min_dist:
+            min_dist = current_dist
+            best_match = full_name
+
+    if min_dist <= 3:
+        return best_match
+    return None
 
 # Business logical
 
@@ -161,7 +217,7 @@ async def daily_helpers_send(bot: Bot):
         )
 
     helpers = state["order"][:HELPERS_TO_DAY]
-    lines = ["📋 <b>Сегодня дежурят:</b>"]
+    lines = ["📋 <b>Сегодня дежурят:</b>\n"]
 
     for h in helpers:
         lines.append(f"- {person_link(h)}")
@@ -246,7 +302,7 @@ async def cmd_replace(msg: Message, command: CommandObject):
     await _refresh_pinned(msg.bot, state)
 
     helpers_today = order[:HELPERS_TO_DAY]
-    lines = ["✅ <b>Готово</b> ✅\n", "📋 <b>Сегодня дежурят:</b>"]
+    lines = ["✅ <b>Готово</b> ✅\n", "📋 <b>Сегодня дежурят:</b>\n"]
     for p in helpers_today:
         lines.append(f"- {p['full_name']}")
     await msg.reply("\n".join(lines))
@@ -315,6 +371,96 @@ async def cmd_skip(msg: Message):
     await msg.reply("✅ <b>Сегодняшнее дежурство пропущено!\n\nОчередь не сдвинется, эти же люди будут дежурить завтра</b>")
 
 
+async def cmd_absence(msg: Message, command: CommandObject):
+    if not is_general(msg.from_user.id):
+        await msg.reply("⛔️ <b>Только староста или зам.старосты может отмечать отсутствующих!</b>")
+        return
+
+    if not command.args:
+        await msg.reply(
+            "⚙️ <b>Использование:</b>\n"
+            "/absence неуваж Иванов, Петров, Сидоров\n"
+            "/absence уваж Иванов Иван, Сидоров\n\n"
+            "<i>Имена разделяйте запятыми. Тип — первым словом.</i>"
+        )
+        return
+
+    parts = command.args.strip().split(maxsplit=1)
+
+    if len(parts) < 2:
+        await msg.reply("⛔️ <b>Не хватает аргументов. Сначала тип (уваж/неуваж), потом фамилии через запятую</b>")
+        return
+
+    type_word, name_str = parts[0].lower(), parts[1]
+
+    if "неуваж" in type_word:
+        is_excused = False
+        type_text = "неуважительный 🔴"
+    elif "уваж" in type_word:
+        is_excused = True
+        type_text = "уважительный 🟢"
+    else:
+        await msg.reply("⛔️ <b>Не понял тип. Используйте 'уваж'/'неуваж'</b>")
+        return
+
+    raw_names = [n for n in name_str.split(",") if n.strip()]
+    if not raw_names:
+        await msg.reply("⛔️ <b>Не указаны фамилии.</b>")
+        return
+
+    state = load_state()
+    absences = load_absenses_list()
+    students = state.get("order") or load_helpers_list()
+
+    found, not_found = [], []
+
+    for query in raw_names:
+        matched = find_student(query, students)
+        if matched:
+            if matched not in absences:
+                absences[matched] = {"excused": 0, "unexcused": 0}
+            if is_excused:
+                absences[matched]["excused"] += 1
+            else:
+                absences[matched]["unexcused"] += 1
+            found.append(matched)
+        else:
+            not_found.append(query)
+
+    save_absenses(absences)
+
+    lines = [f"✅ <b>Записал пропуски ({type_text}):</b>\n"]
+    for name in found:
+        lines.append(f"- {name}")
+
+    if not_found:
+        lines.append(f"\n⚠️ <b>Не нашёл (проверьте опечатки):</b>")
+        for name in not_found:
+            lines.append(f"- {name}")
+
+    await msg.reply("\n".join(lines))
+
+async def cmd_absences_stats(msg: Message):
+    absences = load_absenses_list()
+
+    if not absences:
+        await msg.reply("📊 <b>Пока нет записей об отсутствиях!</b>")
+        return
+
+    sorted_absences = sorted(
+        absences.items(),
+        key=lambda item: (item[1]["excused"], item[1]["unexcused"]),
+        reverse=True
+    )
+    lines = ["📊 <b>Статистика отсутствий:</b>\n"]
+    for name, data in sorted_absences:
+        lines.append(
+            f"👤 <b>{name}</b>\n"
+            f"🟢 Уваж: {data['excused']} | 🔴 Неуваж: {data['unexcused']}\n"
+        )
+
+    await msg.answer("\n".join(lines))
+
 # async def cmd_chatid(msg: Message):
 #     await msg.answer(f"chat_id: {msg.chat.id}")
 
@@ -327,4 +473,6 @@ def register_handlers(dp: Dispatcher):
     dp.message.register(cmd_pause, Command("pause"))
     dp.message.register(cmd_resume, Command("resume"))
     dp.message.register(cmd_skip, Command("skip"))
+    dp.message.register(cmd_absence, Command("absent"))
+    dp.message.register(cmd_absences_stats, Command("absences"))
     # dp.message.register(cmd_chatid, Command("chatid"))
