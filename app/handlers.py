@@ -466,12 +466,20 @@ async def cmd_schedule_helpers(msg: Message):
     state = load_state()
     p = state["order"]
 
-    await msg.reply(
-        "📋 <b>Завтра дежурят:\n\n</b>"
-        f"- {person_link(p[2])}\n"
-        f"- {person_link(p[3])}",
-        link_preview_options=LinkPreviewOptions(is_disabled=True)
-    )
+    if state["skip_next_rotation"]:
+        await msg.reply(
+            "📋 <b>Завтра дежурят:\n\n</b>"
+            f"- {person_link(p[0])}\n"
+            f"- {person_link(p[1])}",
+            link_preview_options=LinkPreviewOptions(is_disabled=True)
+        )
+    else:
+        await msg.reply(
+            "📋 <b>Завтра дежурят:\n\n</b>"
+            f"- {person_link(p[2])}\n"
+            f"- {person_link(p[3])}",
+            link_preview_options=LinkPreviewOptions(is_disabled=True)
+        )
 
 # async def cmd_chatid(msg: Message):
 #     await msg.answer(f"chat_id: {msg.chat.id}")
