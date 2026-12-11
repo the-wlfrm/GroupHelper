@@ -25,6 +25,7 @@ HELP_TEXT = """🤖 <b>Команды бота:</b>\n
 🗂️ <b>Информация:</b>
 /stats - статистика дежурств
 /omissions - статистика отсутствующих
+/schedule - дежурные на след.день
 /help - это сообщение
 
 ▶️ <b>Контроль:</b>
@@ -461,6 +462,17 @@ async def cmd_absences_stats(msg: Message):
 
     await msg.answer("\n".join(lines))
 
+async def cmd_schedule_helpers(msg: Message):
+    state = load_state()
+    p = state["order"]
+
+    await msg.reply(
+        "📋 <b>Завтра дежурят:\n\n</b>"
+        f"- {person_link(p[2])}\n"
+        f"- {person_link(p[3])}",
+        link_preview_options=LinkPreviewOptions(is_disabled=True)
+    )
+
 # async def cmd_chatid(msg: Message):
 #     await msg.answer(f"chat_id: {msg.chat.id}")
 
@@ -475,4 +487,5 @@ def register_handlers(dp: Dispatcher):
     dp.message.register(cmd_skip, Command("skip"))
     dp.message.register(cmd_absence, Command("absent"))
     dp.message.register(cmd_absences_stats, Command("omissions"))
+    dp.message.register(cmd_schedule_helpers, Command("schedule"))
     # dp.message.register(cmd_chatid, Command("chatid"))
