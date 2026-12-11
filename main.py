@@ -25,8 +25,9 @@ async def set_commands(bot: Bot):
         BotCommand(command="pause", description="Приостановить назначения"),
         BotCommand(command="resume", description="Возобновить назначения"),
         BotCommand(command="skip", description="Пропустить нынешний день"),
-        BotCommand(command="/absent", description="Указать отсутствующих"),
-        BotCommand(command="/omissions", description="Статистика отсутствующих")
+        BotCommand(command="absent", description="Указать отсутствующих"),
+        BotCommand(command="omissions", description="Статистика отсутствующих"),
+        BotCommand(command="schedule", description="Дежурные на завтра")
     ]
     await bot.set_my_commands(commands)
 
