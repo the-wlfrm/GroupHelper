@@ -5,7 +5,9 @@ from aiogram.filters import CommandObject
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
+from aiogram.enums import ChatType
 
+from app.utils.chat import deliver_private
 from app.config import TIMEZONE
 from app.keyboards.admin import (
     archive_day_keyboard,
@@ -162,10 +164,11 @@ def _render_today() -> str:
 
 
 async def cb_poll_here(cb: CallbackQuery, state: FSMContext) -> None:
-    await _safe_answer(cb)
     helper, error = _record(cb.from_user.id, "here")
     if error:
+        await _safe_answer(cb, error, show_alert=True)
         return
+    await _safe_answer(cb)
     await state.clear()
     try:
         await cb.message.edit_text(
@@ -177,10 +180,11 @@ async def cb_poll_here(cb: CallbackQuery, state: FSMContext) -> None:
 
 
 async def cb_poll_late(cb: CallbackQuery, state: FSMContext) -> None:
-    await _safe_answer(cb)
     helper, error = _record(cb.from_user.id, "late")
     if error:
+        await _safe_answer(cb, error, show_alert=True)
         return
+    await _safe_answer(cb)
     await state.clear()
     try:
         await cb.message.edit_text(
@@ -294,14 +298,16 @@ async def msg_poll_reason(msg: Message, state: FSMContext) -> None:
 
 async def cmd_today_poll(msg: Message) -> None:
     if not is_general(msg.from_user.id):
-        await msg.reply("⛔️ Только староста или зам.старосты может смотреть сводку!")
+        if msg.chat.type == ChatType.PRIVATE:
+            await msg.reply("⛔️ Только староста или зам.старосты может смотреть сводку!")
         return
-    await msg.answer(_render_today(), reply_markup=today_keyboard())
+    await deliver_private(msg, _render_today(), today_keyboard())
 
 
 async def cmd_archive_poll(msg: Message, command: CommandObject) -> None:
     if not is_general(msg.from_user.id):
-        await msg.reply("⛔️ Нет доступа")
+        if msg.chat.type == ChatType.PRIVATE:
+            await msg.reply("⛔️ Нет доступа")
         return
 
     if command.args:
@@ -310,13 +316,14 @@ async def cmd_archive_poll(msg: Message, command: CommandObject) -> None:
 
     archive = load_poll_archive()
     if not archive:
-        await msg.reply("📦 Архив пуст")
+        await deliver_private(msg, "📦 Архив пуст")
         return
 
     dates = sorted(archive.keys(), reverse=True)[:20]
-    await msg.answer(
+    await deliver_private(
+        msg,
         "📦 <b>Архив опросов. Выбери дату:</b>",
-        reply_markup=archive_list_keyboard(dates),
+        archive_list_keyboard(dates),
     )
 
 
@@ -324,7 +331,7 @@ async def _show_archive_day(msg: Message, date: str) -> None:
     archive = load_poll_archive()
     entry = archive.get(date)
     if not entry:
-        await msg.reply(f"Нет данных за {date}")
+        await deliver_private(msg, f"Нет данных за {date}")
         return
 
     dates_sorted = sorted(archive.keys())
@@ -338,8 +345,7 @@ async def _show_archive_day(msg: Message, date: str) -> None:
         entry.get("responses", {}),
         f"📦 <b>Архив за {date}</b>",
     )
-    await msg.answer(text, reply_markup=archive_day_keyboard(prev_date, next_date))
-
+    await deliver_private(msg, text, archive_day_keyboard(prev_date, next_date))
 
 async def cb_admin_today(cb: CallbackQuery) -> None:
     if not is_general(cb.from_user.id):
