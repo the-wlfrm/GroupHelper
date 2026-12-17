@@ -70,6 +70,13 @@ def _record(user_id: int, status: str) -> tuple[dict | None, str | None]:
     return helper, None
 
 
+async def _safe_answer(cb: CallbackQuery, text: str | None = None, show_alert: bool = False) -> None:
+    try:
+        await cb.answer(text, show_alert=show_alert)
+    except Exception as e:
+        log.warning(f"callback.answer failed: {e}")
+
+
 def _render_summary(helpers: list[dict], responses: dict, title: str) -> str:
     here, late, no, silent = [], [], [], []
     no_without_reason = []
@@ -155,29 +162,33 @@ def _render_today() -> str:
 
 
 async def cb_poll_here(cb: CallbackQuery, state: FSMContext) -> None:
+    await _safe_answer(cb)
     helper, error = _record(cb.from_user.id, "here")
     if error:
-        await cb.answer(error, show_alert=True)
         return
     await state.clear()
-    await cb.message.edit_text(
-        f"✅ Отлично, <b>{helper['full_name']}</b>, записал что ты на паре!",
-        reply_markup=poll_answered_keyboard(),
-    )
-    await cb.answer()
+    try:
+        await cb.message.edit_text(
+            f"✅ Отлично, <b>{helper['full_name']}</b>, записал что ты на паре!",
+            reply_markup=poll_answered_keyboard(),
+        )
+    except Exception as e:
+        log.warning(f"edit_text failed: {e}")
 
 
 async def cb_poll_late(cb: CallbackQuery, state: FSMContext) -> None:
+    await _safe_answer(cb)
     helper, error = _record(cb.from_user.id, "late")
     if error:
-        await cb.answer(error, show_alert=True)
         return
     await state.clear()
-    await cb.message.edit_text(
-        f"🕐 Ок, <b>{helper['full_name']}</b>, записал что опаздываешь.",
-        reply_markup=poll_answered_keyboard(),
-    )
-    await cb.answer()
+    try:
+        await cb.message.edit_text(
+            f"🕐 Ок, <b>{helper['full_name']}</b>, записал что опаздываешь.",
+            reply_markup=poll_answered_keyboard(),
+        )
+    except Exception as e:
+        log.warning(f"edit_text failed: {e}")
 
 
 async def cb_poll_no(cb: CallbackQuery, state: FSMContext) -> None:
@@ -186,13 +197,15 @@ async def cb_poll_no(cb: CallbackQuery, state: FSMContext) -> None:
     data = load_poll_today()
 
     if data.get("date") != today:
-        await cb.answer("Опрос уже неактуален", show_alert=True)
+        await _safe_answer(cb, "Опрос уже неактуален", show_alert=True)
         return
 
     helper = _find_helper(user_id, load_helpers_list())
     if not helper:
-        await cb.answer("Тебя нет в списке дежурных", show_alert=True)
+        await _safe_answer(cb, "Тебя нет в списке дежурных", show_alert=True)
         return
+
+    await _safe_answer(cb)
 
     data["responses"][str(user_id)] = {
         "full_name": helper["full_name"],
@@ -206,11 +219,13 @@ async def cb_poll_no(cb: CallbackQuery, state: FSMContext) -> None:
     save_poll_today(data)
 
     await state.set_state(PollStates.waiting_reason)
-    await cb.message.edit_text(
-        "❌ Понял. Напиши, пожалуйста, <b>причину отсутствия</b> одним сообщением.\n\n"
-        "<i>Чтобы отменить — отправь /cancel</i>"
-    )
-    await cb.answer()
+    try:
+        await cb.message.edit_text(
+            "❌ Понял. Напиши, пожалуйста, <b>причину отсутствия</b> одним сообщением.\n\n"
+            "<i>Чтобы отменить — отправь /cancel</i>"
+        )
+    except Exception as e:
+        log.warning(f"edit_text failed: {e}")
 
 
 async def cb_poll_edit(cb: CallbackQuery, state: FSMContext) -> None:
@@ -218,8 +233,10 @@ async def cb_poll_edit(cb: CallbackQuery, state: FSMContext) -> None:
     data = load_poll_today()
 
     if data.get("date") != today:
-        await cb.answer("Опрос уже неактуален", show_alert=True)
+        await _safe_answer(cb, "Опрос уже неактуален", show_alert=True)
         return
+
+    await _safe_answer(cb)
 
     data["responses"].pop(str(cb.from_user.id), None)
     pending = data.setdefault("pending_reason", [])
@@ -228,11 +245,10 @@ async def cb_poll_edit(cb: CallbackQuery, state: FSMContext) -> None:
     save_poll_today(data)
 
     await state.clear()
-    await cb.message.edit_text(
-        "✏️ Ок, выбери заново:",
-        reply_markup=poll_keyboard(),
-    )
-    await cb.answer()
+    try:
+        await cb.message.edit_text("✏️ Ок, выбери заново:", reply_markup=poll_keyboard())
+    except Exception as e:
+        log.warning(f"edit_text failed: {e}")
 
 
 async def msg_poll_reason(msg: Message, state: FSMContext) -> None:
@@ -327,44 +343,49 @@ async def _show_archive_day(msg: Message, date: str) -> None:
 
 async def cb_admin_today(cb: CallbackQuery) -> None:
     if not is_general(cb.from_user.id):
-        await cb.answer("⛔️ Нет доступа", show_alert=True)
+        await _safe_answer(cb, "⛔️ Нет доступа", show_alert=True)
         return
+    await _safe_answer(cb, "Обновлено")
     try:
         await cb.message.edit_text(_render_today(), reply_markup=today_keyboard())
     except Exception:
         pass
-    await cb.answer("Обновлено")
 
 
 async def cb_admin_archive_list(cb: CallbackQuery) -> None:
     if not is_general(cb.from_user.id):
-        await cb.answer("⛔️ Нет доступа", show_alert=True)
+        await _safe_answer(cb, "⛔️ Нет доступа", show_alert=True)
         return
 
     archive = load_poll_archive()
     if not archive:
-        await cb.answer("Архив пуст", show_alert=True)
+        await _safe_answer(cb, "Архив пуст", show_alert=True)
         return
 
+    await _safe_answer(cb)
     dates = sorted(archive.keys(), reverse=True)[:20]
-    await cb.message.edit_text(
-        "📦 <b>Архив опросов. Выбери дату:</b>",
-        reply_markup=archive_list_keyboard(dates),
-    )
-    await cb.answer()
+    try:
+        await cb.message.edit_text(
+            "📦 <b>Архив опросов. Выбери дату:</b>",
+            reply_markup=archive_list_keyboard(dates),
+        )
+    except Exception as e:
+        log.warning(f"edit_text failed: {e}")
 
 
 async def cb_admin_archive_day(cb: CallbackQuery) -> None:
     if not is_general(cb.from_user.id):
-        await cb.answer("⛔️ Нет доступа", show_alert=True)
+        await _safe_answer(cb, "⛔️ Нет доступа", show_alert=True)
         return
 
     date = cb.data.split(":", 2)[2]
     archive = load_poll_archive()
     entry = archive.get(date)
     if not entry:
-        await cb.answer("Нет данных за эту дату", show_alert=True)
+        await _safe_answer(cb, "Нет данных за эту дату", show_alert=True)
         return
+
+    await _safe_answer(cb)
 
     dates_sorted = sorted(archive.keys())
     idx = dates_sorted.index(date)
@@ -377,8 +398,10 @@ async def cb_admin_archive_day(cb: CallbackQuery) -> None:
         entry.get("responses", {}),
         f"📦 <b>Архив за {date}</b>",
     )
-    await cb.message.edit_text(
-        text,
-        reply_markup=archive_day_keyboard(prev_date, next_date),
-    )
-    await cb.answer()
+    try:
+        await cb.message.edit_text(
+            text,
+            reply_markup=archive_day_keyboard(prev_date, next_date),
+        )
+    except Exception as e:
+        log.warning(f"edit_text failed: {e}")
