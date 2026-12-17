@@ -9,9 +9,14 @@ def _read(filename: str, default):
     path = DATA_DIR / filename
     if not path.exists():
         return default
-    with path.open("r", encoding="utf-8") as f:
-        return json.load(f)
-
+    try:
+        with path.open("r", encoding="utf-8") as f:
+            content = f.read().strip()
+        if not content:
+            return default
+        return json.loads(content)
+    except (json.JSONDecodeError, OSError):
+        return default
 
 def _write(filename: str, data) -> None:
     path = DATA_DIR / filename
@@ -47,3 +52,19 @@ def load_absenses_list() -> dict:
 
 def save_absenses(absenses: dict) -> None:
     _write("absenses.json", absenses)
+
+
+def load_poll_today() -> dict:
+    return _read("poll_today.json", {"date": None, "responses": {}, "pending_reason": []})
+
+
+def save_poll_today(response: dict) -> None:
+    _write("poll_today.json", response)
+
+
+def load_poll_archive() -> dict:
+    return _read("poll_archive.json", {})
+
+
+def save_poll_archive(data: dict) -> None:
+    _write("poll_archive.json", data)
