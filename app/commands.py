@@ -13,6 +13,7 @@ from app.keyboards.callbacks import (
 )
 
 def register_handlers(dp: Dispatcher) -> None:
+    dp.message.register(common.cmd_start, Command("start"))
     dp.message.register(common.cmd_help, Command("help"))
     dp.message.register(helpers.cmd_stats, Command("stats"))
     dp.message.register(helpers.cmd_replace, Command("replace"))

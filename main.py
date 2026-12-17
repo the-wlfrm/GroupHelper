@@ -27,6 +27,7 @@ log = logging.getLogger(__name__)
 
 async def set_commands(bot: Bot) -> None:
     commands = [
+        BotCommand(command="start", description="Старт"),
         BotCommand(command="help", description="Показать список всех команд"),
         BotCommand(command="stats", description="Посмотреть статистику дежурств"),
         BotCommand(command="replace", description="Заменить дежурного"),
