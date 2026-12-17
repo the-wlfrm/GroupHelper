@@ -1,6 +1,7 @@
-app/absenses.json
-app/helpers.json
-app/state.json
+*.json
+app/storage/data/absenses.json
+app/storage/data/helpers.json
+app/storage/data/state.json
 
 .env
 .venv/
