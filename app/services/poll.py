@@ -62,11 +62,12 @@ async def daily_poll_send(bot: Bot) -> None:
         try:
             await bot.send_message(
                 chat_id=h["user_id"],
-                text=(
-                    f"👋 Доброе утро, <b>{h['full_name']}</b>!\n\n"
-                    "Жду твою отметку:"
-                ),
-                reply_markup=poll_keyboard()
+                # text=(
+                #     f"👋 Доброе утро, <b>{h['full_name']}</b>!\n\n"
+                #     "Жду твою отметку:"
+                # ),
+                # reply_markup=poll_keyboard()
+                text="Тест на кол-во юзеров (не обращайте внимание)"
             )
             sent += 1
         except Exception as e:
