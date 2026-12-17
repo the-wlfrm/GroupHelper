@@ -29,6 +29,8 @@ def _write(filename: str, data) -> None:
 def load_helpers_list() -> list[dict]:
     return _read("helpers.json", [])
 
+def load_test_helpers_list() -> list[dict]:
+    return _read("test_helpers.json", [])
 
 def load_state() -> dict:
     return _read(

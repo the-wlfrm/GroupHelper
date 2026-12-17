@@ -5,6 +5,8 @@ app/storage/data/state.json
 app/storage/data/poll_today.json
 app/storage/data/poll_archive.json
 
+scripts
+
 .env
 .venv/
 
