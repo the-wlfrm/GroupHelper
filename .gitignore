@@ -2,6 +2,8 @@
 app/storage/data/absenses.json
 app/storage/data/helpers.json
 app/storage/data/state.json
+app/storage/data/poll_today.json
+app/storage/data/poll_archive.json
 
 .env
 .venv/
