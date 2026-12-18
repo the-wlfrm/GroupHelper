@@ -32,7 +32,7 @@ async def daily_poll_send(bot: Bot) -> None:
 
     data = load_poll_today()
     if data.get("date") and data["date"] != today:
-        _archive_previous(data)                          # ← здесь
+        _archive_previous(data)
         data = {"date": today, "responses": {}, "pending_reason": []}
     elif data.get("date") is None:
         data["date"] = today
