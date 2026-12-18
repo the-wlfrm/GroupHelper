@@ -19,22 +19,20 @@ def _archive_previous(data: dict) -> None:
     date = data.get("date")
     if not date or not data.get("responses"):
         return
-
     archive = load_poll_archive()
     archive[date] = {
         "responses": data["responses"],
         "helpers_snapshot": data.get("helpers_snapshot", []),
     }
     save_poll_archive(archive)
-    log.info(f"Poll archive: {date} ({len(archive["responses"])} responses)")
-
+    log.info(f"Poll archived: {date} ({len(data['responses'])} responses)")
 
 async def daily_poll_send(bot: Bot) -> None:
     today = datetime.now(TIMEZONE).date().isoformat()
 
     data = load_poll_today()
     if data.get("date") and data["date"] != today:
-        _archive_previous(data)
+        _archive_previous(data)                          # ← здесь
         data = {"date": today, "responses": {}, "pending_reason": []}
     elif data.get("date") is None:
         data["date"] = today
