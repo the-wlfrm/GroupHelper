@@ -28,8 +28,12 @@ def _archive_previous(data: dict) -> None:
     log.info(f"Poll archived: {date} ({len(data['responses'])} responses)")
 
 async def daily_poll_send(bot: Bot) -> None:
-    today = datetime.now(TIMEZONE).date().isoformat()
+    now = datetime.now(TIMEZONE)
+    if now.weekday() == 6:
+        log.info("Sunday — skipping daily_poll_send")
+        return
 
+    today = now.date().isoformat()
     data = load_poll_today()
     if data.get("date") and data["date"] != today:
         _archive_previous(data)

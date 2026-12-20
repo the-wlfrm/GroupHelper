@@ -144,6 +144,11 @@ async def cmd_skip(msg: Message) -> None:
 
 
 async def cmd_schedule_helpers(msg: Message) -> None:
+    now = datetime.now(TIMEZONE)
+    if now.weekday() == 6:
+        await msg.reply("⛔️ <b>В воскресенье дежурства нет.</b>")
+        return
+
     state = load_state()
     p = state["order"]
 
