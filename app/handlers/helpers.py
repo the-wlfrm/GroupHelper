@@ -104,7 +104,9 @@ async def cmd_resume(msg: Message) -> None:
 
 async def cmd_skip(msg: Message) -> None:
     state = load_state()
-    today = datetime.now(TIMEZONE).date().isoformat()
+    now = datetime.now(TIMEZONE)
+    today = now.date().isoformat()
+    is_saturday = now.weekday() == 5
 
     if state["paused"]:
         await msg.reply("⏱️ <b>Бот на паузе. Не тыкай</b>")
@@ -118,12 +120,18 @@ async def cmd_skip(msg: Message) -> None:
     state["skip_next_rotation"] = True
     save_state(state)
 
+    keep_label = (
+        "Эти же дежурные остаются на понедельник:"
+        if is_saturday
+        else "Эти же дежурные остаются на завтра:"
+    )
+
     msg_id = state.get("pinned_message_id")
     if msg_id:
         helpers = state["order"][:HELPERS_TO_DAY]
         lines = [
             "▶️ <b>Дежурство на сегодня отменено!</b>\n",
-            "<b>Эти же дежурные остаются на завтра:</b>",
+            f"<b>{keep_label}</b>",
         ]
         for h in helpers:
             lines.append(f"- {person_link(h)}")
@@ -137,15 +145,19 @@ async def cmd_skip(msg: Message) -> None:
         except Exception as e:
             log.error(f"Не удалось обновить закреп: {e}")
 
+    tail = (
+        "Очередь не сдвинется, эти же люди будут дежурить в понедельник"
+        if is_saturday
+        else "Очередь не сдвинется, эти же люди будут дежурить завтра"
+    )
     await msg.reply(
-        "✅ <b>Сегодняшнее дежурство пропущено!\n\n"
-        "Очередь не сдвинется, эти же люди будут дежурить завтра</b>"
+        f"✅ <b>Сегодняшнее дежурство пропущено!\n\n{tail}</b>"
     )
 
 
 async def cmd_schedule_helpers(msg: Message) -> None:
     now = datetime.now(TIMEZONE)
-    if now.weekday() == 6:
+    if now.weekday() == 5:
         await msg.reply("⛔️ <b>В воскресенье дежурства нет.</b>")
         return
 
