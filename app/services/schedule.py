@@ -67,7 +67,13 @@ async def _refresh_pinned(bot: Bot, state: dict) -> None:
 
 
 async def daily_helpers_send(bot: Bot) -> None:
-    today = datetime.now(TIMEZONE).date().isoformat()
+    now = datetime.now(TIMEZONE)
+
+    if now.weekday() == 6:
+        log.info("Sunday — skipping daily_helpers_send")
+        return
+
+    today = now.date().isoformat()
     state = load_state()
 
     if state["paused"]:
