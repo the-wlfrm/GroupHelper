@@ -1,7 +1,8 @@
 from aiogram import Dispatcher, F
 from aiogram.filters import Command, CommandStart
 
-from app.handlers import absences, common, helpers, poll
+from app.handlers import absences, admin, common, helpers, poll
+from app.handlers.admin import AdminStates
 from app.handlers.poll import PollStates
 from app.keyboards.callbacks import (
     ADMIN_ARCHIVE_LIST,
@@ -38,4 +39,10 @@ def register_handlers(dp: Dispatcher) -> None:
         F.data.startswith("admin:archive:") & (F.data != ADMIN_ARCHIVE_LIST),
     )
     dp.callback_query.register(poll.cb_admin_today, F.data == ADMIN_TODAY)
+    dp.message.register(admin.cmd_broadcast, Command("broadcast"))
     dp.message.register(poll.msg_poll_reason, PollStates.waiting_reason, F.text)
+    dp.message.register(
+        admin.msg_broadcast_capture,
+        AdminStates.waiting_broadcast,
+        F.text | F.caption,
+    )
